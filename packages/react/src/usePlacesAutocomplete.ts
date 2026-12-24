@@ -96,7 +96,7 @@ export function usePlacesAutocomplete(
     })
     // Object-valued options are covered by the stringified `objectConfig`
     // dep; fetcher and the callbacks are intentionally excluded (docblock).
-    // The bare directive below must stay adjacent to the dep-array line 
+    // The bare directive below must stay adjacent to the dep-array line
     // Prettier reflows longer trailing comments off their target.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [

@@ -118,7 +118,7 @@ export async function fetchAutocompleteSuggestions(
       secondaryText: prediction.structuredFormat?.secondaryText?.text ?? '',
       types: prediction.types ?? [],
       textMatches: mapMatches(prediction.text?.matches),
-      // When there is no structuredFormat, mainText falls back to `text` 
+      // When there is no structuredFormat, mainText falls back to `text`
       // so its match ranges must fall back with it or highlights misalign.
       mainTextMatches: prediction.structuredFormat?.mainText
         ? mapMatches(prediction.structuredFormat.mainText.matches)

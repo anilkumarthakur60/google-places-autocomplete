@@ -62,7 +62,12 @@
   let machineState = $state(controller.getState())
 
   const unsubscribe = controller.subscribe(() => {
-    machineState = controller.getState()
+    const next = controller.getState()
+    // Selecting a suggestion changes the query from inside the machine. Keep
+    // the bound value in step, or the value -> machine effect below would push
+    // the old typed text back in, search again and reopen the panel.
+    if (next.query !== machineState.query) value = next.query
+    machineState = next
   })
 
   onDestroy(() => {

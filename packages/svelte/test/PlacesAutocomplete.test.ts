@@ -168,4 +168,73 @@ describe('PlacesAutocomplete (Svelte)', () => {
 
     expect(container.querySelector('.gpa-empty')?.textContent).toBe('Kehi bhetiyena')
   })
+
+  // Regression: selecting changes the machine's query to the full address. If
+  // the bound value keeps the typed text, the value -> machine sync effect
+  // pushes the old text back in, which searches again and reopens the panel.
+  function createSelectFetcher() {
+    return vi
+      .fn<Fetcher>()
+      .mockImplementation((url) =>
+        Promise.resolve(
+          String(url).includes(':autocomplete')
+            ? jsonResponse(suggestionsBody([{ id: 'p1', main: 'Kathmandu' }]))
+            : jsonResponse({ id: 'p1', formattedAddress: 'Kathmandu 44600, Nepal' }),
+        ),
+      )
+  }
+
+  async function searchAndSelect(): Promise<void> {
+    setInputValue('kath')
+    await vi.advanceTimersByTimeAsync(0)
+    flushSync()
+    container
+      .querySelector('.gpa-option')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    await vi.advanceTimersByTimeAsync(500)
+    flushSync()
+    await vi.advanceTimersByTimeAsync(500)
+    flushSync()
+  }
+
+  it('stays closed after selecting a suggestion', async () => {
+    const fetcher = createSelectFetcher()
+    instance = mount(PlacesAutocomplete, {
+      target: container,
+      props: { apiKey: 'k', fetcher, debounceMs: 0 },
+    })
+
+    await searchAndSelect()
+
+    expect(container.querySelector('.gpa-panel')).toBeNull()
+    expect(container.querySelector('input')?.value).toBe('Kathmandu 44600, Nepal')
+    // One autocomplete request + one details request, and nothing after.
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('writes the selected address to a bound value, which can still reset the field', async () => {
+    const fetcher = createSelectFetcher()
+    const value = createBox('')
+    instance = mount(PlacesAutocomplete, {
+      target: container,
+      props: {
+        apiKey: 'k',
+        fetcher,
+        debounceMs: 0,
+        get value() {
+          return value.value
+        },
+        set value(next: string) {
+          value.value = next
+        },
+      },
+    })
+
+    await searchAndSelect()
+    expect(value.value).toBe('Kathmandu 44600, Nepal')
+
+    value.value = ''
+    flushSync()
+    expect(container.querySelector('input')?.value).toBe('')
+  })
 })

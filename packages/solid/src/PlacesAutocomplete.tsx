@@ -28,6 +28,7 @@ export interface PlacesAutocompleteProps extends Omit<
 > {
   value?: string
   placeholder?: string
+  /** Called on every keystroke, and with the full address when a suggestion is selected (before `onSelect`). */
   onValueChange?: (value: string) => void
   onSelect?: (place: PlaceDetails, suggestion: Suggestion) => void
   onError?: (error: PlacesAutocompleteError) => void
@@ -64,7 +65,11 @@ export const PlacesAutocomplete: Component<PlacesAutocompleteProps> = (props) =>
 
   const controller = createPlacesAutocomplete({
     ...config,
-    onSelect: (place, suggestion) => local.onSelect?.(place, suggestion),
+    onSelect: (place, suggestion) => {
+      // Selecting changes the query from inside the machine; tell the parent.
+      local.onValueChange?.(controller.getState().query)
+      local.onSelect?.(place, suggestion)
+    },
     onError: (error) => local.onError?.(error),
   })
 
@@ -92,9 +97,15 @@ export const PlacesAutocomplete: Component<PlacesAutocompleteProps> = (props) =>
 
   // Lets a parent reset the field (e.g. on form submit) by writing to
   // `value`; the guard avoids re-issuing setQuery for a no-op change.
-  createEffect(() => {
+  createEffect<string | undefined>((lastValue) => {
     const value = local.value
-    if (value !== undefined && value !== state().query) controller.setQuery(value)
+    const { query, selected } = state()
+    // Right after a selection the machine is ahead of `value` until the parent
+    // updates it. Pushing the old typed text back in would search again and
+    // reopen the panel, so wait for `value` itself to change.
+    const awaitingParent = selected !== null && value === lastValue
+    if (value !== undefined && value !== query && !awaitingParent) controller.setQuery(value)
+    return value
   })
 
   function handleInput(event: InputEvent & { currentTarget: HTMLInputElement }): void {

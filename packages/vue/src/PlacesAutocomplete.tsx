@@ -56,7 +56,11 @@ export const PlacesAutocomplete = defineComponent({
       origin: props.origin,
       resolveDetails: props.resolveDetails,
       placeFields: props.placeFields,
-      onSelect: (place, suggestion) => emit('select', place, suggestion),
+      onSelect: (place, suggestion) => {
+        // Selecting changes the query from inside the machine; keep v-model in step.
+        emit('update:modelValue', controller.getState().query)
+        emit('select', place, suggestion)
+      },
       onError: (error) => emit('error', error),
     })
 

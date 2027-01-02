@@ -215,6 +215,28 @@ describe('createPlacesAutocomplete', () => {
     expect(machine.getState().status).toBe('idle')
   })
 
+  it('works again when re-subscribed after destroy, without reviving old requests', async () => {
+    let resolveOld: (r: Response) => void = () => {}
+    const fetcher = vi
+      .fn<Fetcher>()
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveOld = resolve)))
+      .mockResolvedValue(jsonResponse(suggestionsBody([{ id: 'new', main: 'New' }])))
+    const machine = createPlacesAutocomplete({ apiKey: 'k', fetcher, debounceMs: 0 })
+
+    machine.setQuery('old')
+    await vi.advanceTimersByTimeAsync(0)
+    machine.destroy()
+    machine.subscribe(() => {})
+
+    resolveOld(jsonResponse(suggestionsBody([{ id: 'old', main: 'Old' }])))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(machine.getState().suggestions).toEqual([])
+
+    machine.setQuery('new')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(machine.getState().suggestions.map((s) => s.placeId)).toEqual(['new'])
+  })
+
   it('setConfig applies a new apiKey and region to the next request', async () => {
     const fetcher = vi
       .fn<Fetcher>()

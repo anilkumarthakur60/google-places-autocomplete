@@ -182,6 +182,10 @@ export interface PlacesAutocompleteController {
   setConfig(this: void, patch: Partial<PlacesAutocompleteConfig>): void
   /** Reset to the initial state: empty query, no suggestions, no selection, fresh session. */
   clear(this: void): void
+  /**
+   * Abort in-flight work, cancel the pending debounce and drop all listeners.
+   * Call on unmount. Subscribing again makes the controller usable again.
+   */
   destroy(this: void): void
 }
 

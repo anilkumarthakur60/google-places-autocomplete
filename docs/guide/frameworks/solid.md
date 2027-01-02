@@ -24,7 +24,7 @@ All [`PlacesAutocompleteConfig`](/api/core#placesautocompleteconfig) fields are 
 | Prop            | Type                          | Notes                                                |
 | ---------------- | ----------------------------- | ------------------------------------------------------ |
 | `value`           | `string`                      | Controlled input value. Omit for uncontrolled usage.   |
-| `onValueChange`   | `(value: string) => void`     |                                                          |
+| `onValueChange`   | `(value: string) => void`     | Fires on every keystroke, and with the full address on selection. |
 | `onSelect`        | `(place, suggestion) => void` |                                                          |
 | `onError`         | `(error) => void`             |                                                          |
 | `placeholder`     | `string`                      |                                                          |

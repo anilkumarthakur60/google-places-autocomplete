@@ -44,7 +44,7 @@ Creates one autocomplete session controller. Config can be changed later on the 
 | `close()`                               | Closes the suggestion list without changing the query.                |
 | `setConfig(patch)`                      | Merges new config into the live controller (key, region, debounce, …). Aborts any in-flight request; the next keystroke searches with the new settings. |
 | `clear()`                               | Resets to the initial state: empty query, no suggestions, no selection, fresh session token. |
-| `destroy()`                             | Aborts any in-flight request, cancels the pending debounce, and clears listeners. Call this on unmount. |
+| `destroy()`                             | Aborts any in-flight request, cancels the pending debounce, and clears listeners. Call this on unmount. Calling `subscribe()` again makes the controller usable again. |
 
 ## `PlacesAutocompleteState`
 

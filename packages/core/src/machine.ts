@@ -193,7 +193,7 @@ export function createPlacesAutocomplete(
         ...(cfg.languageCode ? { languageCode: cfg.languageCode } : {}),
         ...(cfg.regionCode ? { regionCode: cfg.regionCode } : {}),
       })
-      if (destroyed) return
+      if (destroyed || controller.signal.aborted) return
       setState({
         selected: details,
         isOpen: false,
@@ -203,7 +203,7 @@ export function createPlacesAutocomplete(
       })
       cfg.onSelect?.(details, suggestion)
     } catch (error) {
-      if (destroyed || isAbortError(error)) return
+      if (destroyed || controller.signal.aborted || isAbortError(error)) return
       const wrapped =
         error instanceof PlacesAutocompleteError
           ? error
@@ -221,6 +221,10 @@ export function createPlacesAutocomplete(
     getState: () => state,
 
     subscribe(listener: () => void) {
+      // A new subscriber means the controller is in use again. React's
+      // StrictMode (and <Activity>) runs effect cleanup, then re-runs the
+      // effects on the same instance, so destroy() must not be permanent.
+      destroyed = false
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
@@ -279,6 +283,8 @@ export function createPlacesAutocomplete(
     destroy() {
       destroyed = true
       abortInFlight()
+      // Keeps an old request from landing if the controller is re-subscribed.
+      requestId++
       debouncedSearch.cancel()
       listeners.clear()
     },

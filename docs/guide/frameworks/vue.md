@@ -38,7 +38,7 @@ All [`PlacesAutocompleteConfig`](/api/core#placesautocompleteconfig) fields are 
 
 | Event                | Payload                                    |
 | -------------------- | ------------------------------------------- |
-| `update:modelValue`  | `(value: string)`                           |
+| `update:modelValue`  | `(value: string)` on every keystroke, and with the full address on selection |
 | `select`              | `(place: PlaceDetails, suggestion: Suggestion)` |
 | `error`               | `(error: PlacesAutocompleteError)`          |
 

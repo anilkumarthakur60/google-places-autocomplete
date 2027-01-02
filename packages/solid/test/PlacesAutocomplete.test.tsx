@@ -25,6 +25,21 @@ function suggestionsBody(entries: Array<{ id: string; main: string }>) {
   }
 }
 
+/** Answers autocomplete with one suggestion and details with a full address. */
+function createSelectFetcher() {
+  return vi
+    .fn<Fetcher>()
+    .mockImplementation((url) =>
+      Promise.resolve(
+        String(url).includes(':autocomplete')
+          ? jsonResponse(suggestionsBody([{ id: 'p1', main: 'Kathmandu' }]))
+          : jsonResponse({ id: 'p1', formattedAddress: FULL_ADDRESS }),
+      ),
+    )
+}
+
+const FULL_ADDRESS = 'Kathmandu 44600, Nepal'
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -125,5 +140,53 @@ describe('PlacesAutocomplete (Solid)', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(screen.getByText('Kehi bhetiyena')).toBeTruthy()
+  })
+
+  async function searchAndSelect(): Promise<void> {
+    fireEvent.input(screen.getByRole('combobox'), { target: { value: 'kath' } })
+    await vi.advanceTimersByTimeAsync(0)
+    fireEvent.mouseDown(screen.getByRole('option'))
+    // Long enough for a wrongly re-issued search to run and reopen the panel.
+    await vi.advanceTimersByTimeAsync(500)
+  }
+
+  it('reports the selected address to a controlled parent and stays closed', async () => {
+    const fetcher = createSelectFetcher()
+    const [value, setValue] = createSignal('')
+    render(() => (
+      <PlacesAutocomplete
+        apiKey="k"
+        fetcher={fetcher}
+        debounceMs={0}
+        value={value()}
+        onValueChange={setValue}
+      />
+    ))
+    await searchAndSelect()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe(FULL_ADDRESS)
+    expect(value()).toBe(FULL_ADDRESS)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets a controlled parent clear the field from onSelect', async () => {
+    const fetcher = createSelectFetcher()
+    const [value, setValue] = createSignal('')
+    render(() => (
+      <PlacesAutocomplete
+        apiKey="k"
+        fetcher={fetcher}
+        debounceMs={0}
+        value={value()}
+        onValueChange={setValue}
+        onSelect={() => setValue('')}
+      />
+    ))
+    await searchAndSelect()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })

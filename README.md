@@ -2,7 +2,7 @@
 
 A typed address autocomplete built on Google's **Places API (New)**  debounced predictions, automatic session-token billing, keyboard navigation and resolved place details. Zero-dependency core, framework-idiomatic adapters for Vue, React, Svelte, Solid and Web Components.
 
-[Documentation](https://anilkumarthakur60.github.io/google-places-autocomplete/) · [Live demos](https://anil-labs-google-places-autocomplete.vercel.app)
+[Documentation](https://anilkumarthakur60.github.io/google-places-autocomplete/) · [Live demos](https://google-places-autocomplete-pi.vercel.app/)
 
 ## Packages
 

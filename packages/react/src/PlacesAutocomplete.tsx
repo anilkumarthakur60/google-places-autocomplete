@@ -15,6 +15,7 @@ export interface PlacesAutocompleteProps extends Omit<
 > {
   /** Controlled input value. Omit for uncontrolled usage driven entirely by the machine's own query state. */
   value?: string
+  /** Called on every keystroke, and with the full address when a suggestion is selected (before `onSelect`). */
   onValueChange?: (value: string) => void
   onSelect?: PlacesAutocompleteConfig['onSelect']
   onError?: PlacesAutocompleteConfig['onError']
@@ -47,13 +48,29 @@ export const PlacesAutocomplete = forwardRef<HTMLInputElement, PlacesAutocomplet
   ) {
     const uid = useId()
     const rootRef = useRef<HTMLDivElement>(null)
-    const { state, controller } = usePlacesAutocomplete({ ...config, onSelect, onError })
+    const { state, controller } = usePlacesAutocomplete({
+      ...config,
+      onSelect: (place, suggestion) => {
+        // Selecting changes the query from inside the machine; tell the parent.
+        onValueChange?.(controller.getState().query)
+        onSelect?.(place, suggestion)
+      },
+      onError,
+    })
 
     // Lets a parent reset the field (e.g. on form submit) by writing to
     // `value`; the guard avoids re-issuing setQuery for a no-op change.
+    const lastValue = useRef(value)
     useEffect(() => {
-      if (value !== undefined && value !== state.query) controller.setQuery(value)
-    }, [value, state.query, controller])
+      const valueChanged = value !== lastValue.current
+      lastValue.current = value
+      if (value === undefined || value === state.query) return
+      // Right after a selection the machine is ahead of `value` until the
+      // parent re-renders. Pushing the old typed text back in would search
+      // again and reopen the panel, so wait for `value` itself to change.
+      if (state.selected && !valueChanged) return
+      controller.setQuery(value)
+    }, [value, state.query, state.selected, controller])
 
     useEffect(() => {
       if (!rootRef.current) return

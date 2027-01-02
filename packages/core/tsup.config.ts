@@ -10,7 +10,7 @@ export default defineConfig({
   dts: true,
   tsconfig: 'tsconfig.tsup.json',
   sourcemap: true,
-  clean: true,
+  clean: !process.argv.includes('--watch'),
   treeshake: true,
   target: 'es2022',
   outDir: 'dist',

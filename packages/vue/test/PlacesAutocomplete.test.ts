@@ -25,6 +25,21 @@ function suggestionsBody(entries: Array<{ id: string; main: string }>) {
   }
 }
 
+/** Answers autocomplete with one suggestion and details with a full address. */
+function createSelectFetcher() {
+  return vi
+    .fn<Fetcher>()
+    .mockImplementation((url) =>
+      Promise.resolve(
+        String(url).includes(':autocomplete')
+          ? jsonResponse(suggestionsBody([{ id: 'p1', main: 'Kathmandu' }]))
+          : jsonResponse({ id: 'p1', formattedAddress: FULL_ADDRESS }),
+      ),
+    )
+}
+
+const FULL_ADDRESS = 'Kathmandu 44600, Nepal'
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -135,5 +150,46 @@ describe('PlacesAutocomplete (Vue)', () => {
 
     expect(wrapper.find('.gpa-empty').text()).toBe('Kehi bhetiyena')
     wrapper.unmount()
+  })
+
+  async function mountAndSelect(onSelect?: (setModel: (value: string) => void) => void) {
+    const fetcher = createSelectFetcher()
+    const setModel = (value: string) => void wrapper.setProps({ modelValue: value })
+    const wrapper = mount(PlacesAutocomplete, {
+      props: {
+        apiKey: 'k',
+        fetcher,
+        debounceMs: 0,
+        modelValue: '',
+        'onUpdate:modelValue': setModel,
+        onSelect: () => onSelect?.(setModel),
+      },
+    })
+
+    await wrapper.find('input').setValue('kath')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    await wrapper.find('.gpa-option').trigger('mousedown')
+    // Long enough for a wrongly re-issued search to run and reopen the panel.
+    await vi.advanceTimersByTimeAsync(500)
+    await nextTick()
+    return { wrapper, fetcher }
+  }
+
+  it('writes the selected address to v-model and stays closed', async () => {
+    const { wrapper, fetcher } = await mountAndSelect()
+
+    expect(wrapper.props('modelValue')).toBe(FULL_ADDRESS)
+    expect(wrapper.find('input').element.value).toBe(FULL_ADDRESS)
+    expect(wrapper.find('.gpa-panel').exists()).toBe(false)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets the parent clear v-model from the select event', async () => {
+    const { wrapper, fetcher } = await mountAndSelect((setModel) => setModel(''))
+
+    expect(wrapper.find('input').element.value).toBe('')
+    expect(wrapper.find('.gpa-panel').exists()).toBe(false)
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })

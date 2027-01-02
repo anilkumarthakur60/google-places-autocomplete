@@ -1,5 +1,6 @@
+import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { PlacesAutocomplete } from '../src/PlacesAutocomplete'
 import type { Fetcher } from '@anil-labs/google-places-autocomplete-core'
 
@@ -23,6 +24,21 @@ function suggestionsBody(entries: Array<{ id: string; main: string }>) {
     })),
   }
 }
+
+/** Answers autocomplete with one suggestion and details with a full address. */
+function createSelectFetcher() {
+  return vi
+    .fn<Fetcher>()
+    .mockImplementation((url) =>
+      Promise.resolve(
+        String(url).includes(':autocomplete')
+          ? jsonResponse(suggestionsBody([{ id: 'p1', main: 'Kathmandu' }]))
+          : jsonResponse({ id: 'p1', formattedAddress: FULL_ADDRESS }),
+      ),
+    )
+}
+
+const FULL_ADDRESS = 'Kathmandu 44600, Nepal'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -128,5 +144,101 @@ describe('PlacesAutocomplete (React)', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(screen.getByText('Kehi bhetiyena')).toBeTruthy()
+  })
+
+  // Regression: StrictMode runs every effect's cleanup once right after mount,
+  // which used to destroy the controller permanently  no search ever ran.
+  it('still searches under StrictMode', async () => {
+    const fetcher = vi
+      .fn<Fetcher>()
+      .mockResolvedValue(jsonResponse(suggestionsBody([{ id: 'p1', main: 'Kathmandu' }])))
+    render(
+      <StrictMode>
+        <PlacesAutocomplete apiKey="k" fetcher={fetcher} debounceMs={0} />
+      </StrictMode>,
+    )
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'kath' } })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText('Kathmandu')).toBeTruthy()
+  })
+
+  async function searchAndSelect(): Promise<void> {
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'kath' } })
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    fireEvent.mouseDown(screen.getByRole('option'))
+    // Long enough for a wrongly re-issued search to run and reopen the panel.
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    await act(() => vi.advanceTimersByTimeAsync(500))
+  }
+
+  it('reports the selected address to a controlled parent and stays closed', async () => {
+    const fetcher = createSelectFetcher()
+    const onValueChange = vi.fn()
+    function Parent() {
+      const [value, setValue] = useState('')
+      onValueChange.mockImplementation(setValue)
+      return (
+        <PlacesAutocomplete
+          apiKey="k"
+          fetcher={fetcher}
+          debounceMs={0}
+          value={value}
+          onValueChange={onValueChange}
+        />
+      )
+    }
+    render(<Parent />)
+    await searchAndSelect()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe(FULL_ADDRESS)
+    expect(onValueChange).toHaveBeenLastCalledWith(FULL_ADDRESS)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets a controlled parent clear the field from onSelect', async () => {
+    const fetcher = createSelectFetcher()
+    function Parent() {
+      const [value, setValue] = useState('')
+      return (
+        <PlacesAutocomplete
+          apiKey="k"
+          fetcher={fetcher}
+          debounceMs={0}
+          value={value}
+          onValueChange={setValue}
+          onSelect={() => setValue('')}
+        />
+      )
+    }
+    render(<Parent />)
+    await searchAndSelect()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays closed when the parent does not pick up the selected address', async () => {
+    const fetcher = createSelectFetcher()
+    function Parent() {
+      const [value, setValue] = useState('')
+      return (
+        <PlacesAutocomplete
+          apiKey="k"
+          fetcher={fetcher}
+          debounceMs={0}
+          value={value}
+          onValueChange={(next) => next !== FULL_ADDRESS && setValue(next)}
+        />
+      )
+    }
+    render(<Parent />)
+    await searchAndSelect()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })

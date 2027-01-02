@@ -7,7 +7,7 @@ export default defineConfig({
   dts: true,
   tsconfig: 'tsconfig.tsup.json',
   sourcemap: true,
-  clean: true,
+  clean: !process.argv.includes('--watch'),
   target: 'es2022',
   outDir: 'dist',
   external: [

@@ -29,7 +29,7 @@ globalThis.KeyboardEvent = dom.window.KeyboardEvent
 globalThis.customElements = dom.window.customElements
 globalThis.CustomEvent = dom.window.CustomEvent
 
-const sourcePath = new URL('../dist/PlacesAutocomplete.svelte', import.meta.url)
+const sourcePath = new URL('../dist/src/PlacesAutocomplete.svelte', import.meta.url)
 const compiledPath = new URL('../dist/.check-dist-compiled.mjs', import.meta.url)
 
 const source = readFileSync(sourcePath, 'utf-8')
